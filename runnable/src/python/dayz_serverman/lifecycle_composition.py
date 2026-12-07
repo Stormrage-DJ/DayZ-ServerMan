@@ -11,6 +11,7 @@ from .adapters.mission_readiness import RptMissionReadinessProbe
 from .adapters.windows.graceful_stop import WindowsGracefulStop
 from .adapters.windows.launcher import WindowsProcessLauncher
 from .adapters.windows.mutex import WindowsInstallationMutex
+from .adapters.windows.process_exit import watch_process_exit
 from .adapters.windows.processes import WindowsProcessInventory
 from .application.crash_restart import CrashRestartMonitor
 from .application.crash_restart_flow import CrashRestartFlow
@@ -58,7 +59,7 @@ def build_lifecycle(
         profiles,
         inventory,
         launcher,
-        WindowsGracefulStop(inventory),
+        WindowsGracefulStop(inventory, watch_exit=watch_process_exit),
         mutex,
         LifecycleStateRepository(state_repository, operations.session_id),
         logs_root,

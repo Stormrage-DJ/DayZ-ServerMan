@@ -28,6 +28,7 @@ const operationErrorTexts = Object.freeze({
   PROCESS_STATE_UNKNOWN: "DayZ-ServerMan could not read the running programs, so the server state is not known. Try again.",
   PROCESS_OWNERSHIP_UNPROVEN: "DayZ-ServerMan cannot confirm that it started this DayZ server, so it will not control it.",
   STOP_TIMEOUT: "DayZ did not close in time. Check the server window, then try again.",
+  STOP_METHOD_UNPROVEN: "DayZ did not shut down cleanly. Check the server crash log before restarting.",
   RECOVERY_REQUIRED: OPERATION_RECOVERY_TEXT,
   UPDATE_RESULT_UNKNOWN: "SteamCMD did not close cleanly, so the update cannot be confirmed. Changes are blocked.",
   AUTHENTICATION_REQUIRED: "Choose Steam account sign-in and enter an account name first.",

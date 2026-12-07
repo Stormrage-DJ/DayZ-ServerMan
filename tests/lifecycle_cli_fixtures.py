@@ -138,7 +138,7 @@ def patched_lifecycle(table: ProcessTable) -> ExitStack:
     for name, factory in (
         ("WindowsProcessInventory", lambda: FakeInventory(table)),
         ("WindowsProcessLauncher", lambda: FakeLauncher(table)),
-        ("WindowsGracefulStop", lambda _inventory: FakeStopper(table)),
+        ("WindowsGracefulStop", lambda _inventory, **_kwargs: FakeStopper(table)),
         ("SteamQueryProbe", lambda *_args: FakeProbe(table)),
         ("RptMissionReadinessProbe", FakeMission),
     ):

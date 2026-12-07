@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 
 from ...application.lifecycle_ports import ProcessInventoryPort
 from ...domain.lifecycle import LaunchEvidence, LifecycleFailure, canonical_process_path
@@ -22,6 +23,7 @@ class WindowsGracefulStop:
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
+        watch_exit: Callable[[LaunchEvidence], AbstractContextManager[Callable[[], None]]] | None = None,
     ) -> None:
         """Store the inventory port and the injectable timing and runner hooks."""
         self._inventory = inventory
@@ -30,10 +32,17 @@ class WindowsGracefulStop:
         self._runner = runner
         self._clock = clock
         self._sleeper = sleeper
+        self._watch_exit = watch_exit
 
     def request_stop(self, evidence: LaunchEvidence) -> None:
         """Send the save-and-close request and wait for the process to exit."""
-        # Prove the recorded process identity before anything is signalled
+        watch = self._watch_exit(evidence) if self._watch_exit else nullcontext(lambda: None)
+        with watch as verify_exit:
+            self._stop_and_wait(evidence)
+            verify_exit()
+
+    def _stop_and_wait(self, evidence: LaunchEvidence) -> None:
+        # Recheck identity after opening the process handle and before signalling.
         self._require_exact_process(evidence)
         try:
             result = self._runner(
