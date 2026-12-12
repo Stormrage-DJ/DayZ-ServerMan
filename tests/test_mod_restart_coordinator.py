@@ -26,7 +26,7 @@ from dayz_serverman.composition import build_composition  # noqa: E402
 from dayz_serverman.application.operations.manager import OperationManager  # noqa: E402
 from dayz_serverman.application.operations.store import OperationStore  # noqa: E402
 from dayz_serverman.bridge.facade import ApplicationCallError  # noqa: E402
-from dayz_serverman.domain.lifecycle import LifecycleFailure  # noqa: E402
+from dayz_serverman.domain.lifecycle import LifecycleFailure, LifecycleSnapshot, ServerState  # noqa: E402
 
 # Phases that the fake publication reports, in the order of a real apply with a start
 PUBLICATION_PHASES = ("PUBLICATION_PREFLIGHT", "STAGE_TARGET", "BEFORE_PUBLICATION",
@@ -52,6 +52,8 @@ class _Services:
         self.start_state = "STARTED"
         # Profile that the fake server runs with; None when it is not known
         self.running_profile: str | None = None
+        # Windows code of a server that crashes while the stop closes it
+        self.exit_code: int | None = None
 
     def _step(self, name: str) -> None:
         """Log the call and raise the failure that the test planned for it."""
@@ -92,9 +94,10 @@ class _Services:
         """Report the profile that the server runs with."""
         return SimpleNamespace(profile_id=self.running_profile)
 
-    def stop(self, settings_revision: int, *, before_change=None) -> None:
-        """Log the stop."""
+    def stop(self, settings_revision: int, *, before_change=None) -> LifecycleSnapshot:
+        """Log the stop and return the stopped server."""
         self._step("stop")
+        return LifecycleSnapshot(ServerState.STOPPED, exit_code=self.exit_code)
 
     # Backup service
     def create(self, profile_id, profile_revision, settings_revision, checkpoint) -> dict[str, object]:
@@ -169,6 +172,13 @@ class ModRestartCoordinatorTests(unittest.TestCase):
         record = self.run_restart(backup=True)
         self.assertEqual(self.services.calls, ["confirm", "stop", "backup", "publish"])
         self.assertEqual(record.result["backup"], {"backup_id": "backup-1"})
+
+    def test_crash_while_closing_still_applies_and_reports_the_code(self) -> None:
+        """A server that crashes while closing is stopped: the backup and the apply run."""
+        self.services.exit_code = 0xC0000005
+        record = self.run_restart(backup=True)
+        self.assertEqual(self.services.calls, ["confirm", "stop", "backup", "publish"])
+        self.assertEqual(record.result["exit_code"], 0xC0000005)
 
     def test_refused_plan_stops_nothing(self) -> None:
         """A stale review fails the operation before the stop."""

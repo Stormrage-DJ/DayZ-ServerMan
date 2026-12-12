@@ -23,7 +23,7 @@ class WindowsGracefulStop:
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
         clock: Callable[[], float] = time.monotonic,
         sleeper: Callable[[float], None] = time.sleep,
-        watch_exit: Callable[[LaunchEvidence], AbstractContextManager[Callable[[], None]]] | None = None,
+        watch_exit: Callable[[LaunchEvidence], AbstractContextManager[Callable[[], int | None]]] | None = None,
     ) -> None:
         """Store the inventory port and the injectable timing and runner hooks."""
         self._inventory = inventory
@@ -34,12 +34,12 @@ class WindowsGracefulStop:
         self._sleeper = sleeper
         self._watch_exit = watch_exit
 
-    def request_stop(self, evidence: LaunchEvidence) -> None:
-        """Send the save-and-close request and wait for the process to exit."""
+    def request_stop(self, evidence: LaunchEvidence) -> int | None:
+        """Ask DayZ to save and close, wait for the exit, and return an abnormal exit code, else None."""
         watch = self._watch_exit(evidence) if self._watch_exit else nullcontext(lambda: None)
         with watch as verify_exit:
             self._stop_and_wait(evidence)
-            verify_exit()
+            return verify_exit()
 
     def _stop_and_wait(self, evidence: LaunchEvidence) -> None:
         # Recheck identity after opening the process handle and before signalling.

@@ -59,10 +59,11 @@ class _Services(restart_tests._Services):
         self.handed: list[object] = []
         self.reads: dict[str, bool] = {}
 
-    def stop(self, settings_revision: int, *, before_change=None) -> None:
+    def stop(self, settings_revision: int, *, before_change=None):
         """Log the stop; the server is stopped unless the stop fails."""
-        super().stop(settings_revision)
+        result = super().stop(settings_revision)
         self.state = "STOPPED"
+        return result
 
     def publish(self, request, fingerprint, context, writer_scope=None) -> dict[str, object]:
         """Run the fake phases; release the scope after the live changes, as apply_publication does."""

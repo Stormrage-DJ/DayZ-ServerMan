@@ -34,6 +34,7 @@ class FakeLifecycle:
         self.calls: list[tuple[object, ...]] = []
         self.failure: LifecycleFailure | None = None
         self.snapshot: LifecycleSnapshot | None = None
+        self.exit_code: int | None = None
 
     def status(self) -> LifecycleSnapshot:
         """Report a stopped server, or the scripted snapshot of a running one."""
@@ -58,7 +59,9 @@ class FakeLifecycle:
         """Return a snapshot for the state or raise the injected failure."""
         if self.failure is not None:
             raise self.failure
-        return LifecycleSnapshot(state, 700 if state == ServerState.RUNNING_MANAGED else None)
+        return LifecycleSnapshot(
+            state, 700 if state == ServerState.RUNNING_MANAGED else None, exit_code=self.exit_code,
+        )
 
 
 class FakeBackups:
@@ -195,6 +198,17 @@ class LifecycleBridgeTests(unittest.TestCase):
             ("stop", 4), ("backup", "livonia-main", 7, 4),
         ])
         self.assertIn("backup_id", record.result["backup"])
+
+    def test_crash_while_closing_keeps_the_backup_and_reports_the_code(self) -> None:
+        """Stop and restart with backup still back up after a crash on exit, and keep the code."""
+        self.lifecycle.exit_code = 0xC0000005
+        for method in ("stop_server", "restart_server"):
+            with self.subTest(method=method):
+                accepted = self.dispatch(method, self.control_parameters(True))
+                record = self.wait_terminal(accepted["value"]["operation_id"])
+                self.assertEqual(record.state, OperationState.SUCCEEDED)
+                self.assertIn("backup_id", record.result["backup"])
+                self.assertEqual(record.result["exit_code"], 0xC0000005)
 
     def test_restart_with_backup_orders_stop_backup_start(self) -> None:
         """Restart with backup runs stop, backup, and start in that order."""

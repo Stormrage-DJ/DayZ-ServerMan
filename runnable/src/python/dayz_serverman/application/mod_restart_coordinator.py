@@ -109,8 +109,8 @@ class ModRestartCoordinator:
         try:
             context.checkpoint("STOP_SERVER", 8)
             # 6.5 marker right before the stop request: below 9 nothing has changed yet
-            self._lifecycle.stop(request.settings_revision,
-                                 before_change=lambda: context.checkpoint("STOP_SERVER", 9))
+            stop_result = self._lifecycle.stop(request.settings_revision,
+                                               before_change=lambda: context.checkpoint("STOP_SERVER", 9))
             backup_result = self._create_backup(request, context) if backup else None
             # The publication takes the write guard, applies, checks and starts the server; it
             # releases the writer side right after the live changes, before its pre-start check
@@ -118,7 +118,8 @@ class ModRestartCoordinator:
             result = self._publication.publish(request, fingerprint, _PublicationProgress(context), **handover)
         finally:
             scope.release()
-        return {**result, "backup": backup_result}
+        crash = {} if stop_result.exit_code is None else {"exit_code": stop_result.exit_code}
+        return {**result, "backup": backup_result, **crash}
 
     def _create_backup(
         self, request: PublicationRequest, context: OperationContext,

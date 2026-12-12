@@ -119,10 +119,12 @@ class LifecycleSnapshot:
     # server does not run under this manager or the answer gave no count. Never a player name.
     players: int | None = None
     max_players: int | None = None
+    # Windows exit code of a stop or restart in which DayZ crashed while closing; None for a clean exit
+    exit_code: int | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Return the snapshot as its persisted object."""
-        return {
+        value: dict[str, object] = {
             "state": self.state.value,
             "process_id": self.process_id,
             "diagnostic_code": self.diagnostic_code,
@@ -133,6 +135,10 @@ class LifecycleSnapshot:
             "players": self.players,
             "max_players": self.max_players,
         }
+        # The key exists only after such a crash, so every other reply keeps its shape
+        if self.exit_code is not None:
+            value["exit_code"] = self.exit_code
+        return value
 
 
 class LifecycleFailure(RuntimeError):

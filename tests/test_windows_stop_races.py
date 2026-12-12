@@ -46,6 +46,15 @@ class StopObservationRaceTests(unittest.TestCase):
         runner.assert_called_once()
         verify.assert_called_once()
 
+    def test_shutdown_crash_code_reaches_the_caller(self):
+        """A crash while closing is returned after the process is proven absent."""
+        evidence = LaunchEvidence(321, canonical_process_path("DayZServer_x64.exe"), 100, "token", "handle")
+        running = InventorySnapshot((ProcessObservation(321, evidence.executable_path, 100),))
+        watch = Mock(return_value=nullcontext(Mock(return_value=0xC0000005)))
+        adapter, _ = self.adapter([running, InventorySnapshot(())], [0, 0], watch_exit=watch)
+
+        self.assertEqual(adapter.request_stop(evidence), 0xC0000005)
+
     def test_persistent_unknown_remains_a_failure_at_deadline(self):
         """Never equate an inaccessible live process with a successful stop."""
         evidence=LaunchEvidence(321,canonical_process_path("DayZServer_x64.exe"),100,"token","handle")

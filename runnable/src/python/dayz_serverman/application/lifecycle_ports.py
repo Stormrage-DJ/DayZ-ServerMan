@@ -51,7 +51,7 @@ class GracefulStopPort(Protocol):
     """Request a graceful stop for a proven server process."""
 
     # Ask the proven process to shut down gracefully
-    def request_stop(self, evidence: LaunchEvidence) -> None: ...
+    def request_stop(self, evidence: LaunchEvidence) -> int | None: ...
 
 
 class InstallationMutexPort(Protocol):

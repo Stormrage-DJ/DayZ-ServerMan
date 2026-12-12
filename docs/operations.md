@@ -91,6 +91,14 @@ If **Backup after stop** is enabled, backup creation begins only after the
 managed process has stopped. A restart continues only after backup verification
 succeeds.
 
+DayZ can crash while it closes, for example with the Windows code `0xC0000005`.
+The process is then stopped, so the stop counts. The backup and the restart run
+as usual. The result shows a notice with the code. The last changes to the world
+can be missing, also from the backup. Check the server crash log.
+
+Retention keeps only the newest backups, so keep a copy of a backup that you
+trust.
+
 **Save & Stop**, **Save & Restart**, and **Update & restart** act on the
 selected profile. While the server runs with another profile, these actions are
 locked with the reason. The Overview names the running profile. Select it in

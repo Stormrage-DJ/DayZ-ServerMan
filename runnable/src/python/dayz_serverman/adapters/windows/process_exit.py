@@ -7,8 +7,8 @@ from ...domain.lifecycle import LaunchEvidence, LifecycleFailure
 
 
 @contextmanager
-def watch_process_exit(evidence: LaunchEvidence) -> Iterator[Callable[[], None]]:
-    """Hold a process handle until the stop adapter can confirm its exit code."""
+def watch_process_exit(evidence: LaunchEvidence) -> Iterator[Callable[[], int | None]]:
+    """Hold a process handle until the stop adapter can read its exit code."""
     import ctypes
     from ctypes import wintypes
 
@@ -28,17 +28,13 @@ def watch_process_exit(evidence: LaunchEvidence) -> Iterator[Callable[[], None]]
             retryable=True,
         )
 
-    def verify_exit() -> None:
+    def verify_exit() -> int | None:
         code = wintypes.DWORD()
         if not kernel.GetExitCodeProcess(handle, ctypes.byref(code)):
             raise LifecycleFailure("STOP_METHOD_UNPROVEN", "The DayZ shutdown result could not be verified.")
         # DayZ 1.30 returns -1 on a logged successful termination.
-        if code.value not in (0, 0xFFFFFFFF):
-            raise LifecycleFailure(
-                "STOP_METHOD_UNPROVEN",
-                f"DayZ exited during shutdown with Windows code 0x{code.value:08X}. "
-                "Check the server crash log before restarting.",
-            )
+        # A crash while closing does not undo the stop, so the caller gets the code to report
+        return None if code.value in (0, 0xFFFFFFFF) else int(code.value)
 
     try:
         yield verify_exit

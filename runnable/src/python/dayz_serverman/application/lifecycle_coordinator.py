@@ -125,7 +125,9 @@ class LifecycleCoordinator:
                 """Stop, back up, then start the server again inside the lane."""
                 context.checkpoint("STOP_SERVER", 15)
                 # 6.5 marker before the stop request; a later refusal of the start exits 1
-                self._lifecycle.stop(settings_revision, before_change=lambda: context.checkpoint("STOP_SERVER", 16))
+                stopped = self._lifecycle.stop(
+                    settings_revision, before_change=lambda: context.checkpoint("STOP_SERVER", 16),
+                )
                 # Back up while the server is closed, then start it again
                 backup_result = self._create_backup(
                     profile_id, profile_revision, settings_revision, context,
@@ -135,6 +137,8 @@ class LifecycleCoordinator:
                     profile_id, profile_revision, settings_revision,
                 ).to_dict()
                 result["backup"] = backup_result
+                if stopped.exit_code is not None:
+                    result["exit_code"] = stopped.exit_code
                 return result
         else:
             # Without a backup, use the service restart path directly; 6.5 marker before the stop request

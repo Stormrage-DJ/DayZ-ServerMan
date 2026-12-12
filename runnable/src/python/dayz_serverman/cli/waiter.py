@@ -16,6 +16,7 @@ from typing import Any
 from ..adapters.windows.console import is_terminal
 from ..application.activity_wording import KIND_FALLBACK, KIND_TEXTS, error_text, restart_apply_text
 from ..application.backups import editor_records_notice, retention_notice
+from ..application.shutdown_notice import shutdown_crash_notice
 from ..application.medical_features import NO_ZONE_CHANGE
 from ..application.phase_wording import cancelling_text, phase_text
 from .bridge_client import CliBridgeError
@@ -83,7 +84,8 @@ class Waiter:
                 if record.get("state") == "SUCCEEDED" and not ran_no_download(record, kind):
                     # A backup that left out corrupt editor records says so after the success line (10.9)
                     # Older backups that retention deleted are named after it
-                    notices = (editor_records_notice(record.get("result")), retention_notice(record.get("result")))
+                    result = record.get("result")
+                    notices = (shutdown_crash_notice(result), editor_records_notice(result), retention_notice(result))
                     self._output.note((end_line(record, kind), *(sentence(notice) for notice in notices if notice)))
                 return record
             if kind != SIGN_IN_KIND:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from ..domain.lifecycle import (
@@ -154,10 +155,11 @@ class ServerLifecycleService:
         with self._mutex.guard(settings.dayz_root):
             # Verify the profile before stopping anything
             require_profile(self._profiles, profile_id, expected_profile_revision)
-            self._stop_locked(settings, before_change)
+            stopped = self._stop_locked(settings, before_change)
             # Re-read settings so the start uses fresh revisions
             refreshed = require_settings(self._settings, expected_settings_revision)
-            return self._start_locked(profile_id, expected_profile_revision, refreshed)
+            started = self._start_locked(profile_id, expected_profile_revision, refreshed)
+            return replace(started, exit_code=stopped.exit_code)
 
     def _start_locked(
         self,
@@ -252,7 +254,7 @@ class ServerLifecycleService:
         self._ownership.mark_stop_intent(evidence.launch_token)
         self._ownership.set_phase(ServerState.STOPPING)
         try:
-            self._stopper.request_stop(evidence)
+            exit_code = self._stopper.request_stop(evidence)
             confirmed = self._reconcile(settings)
             if confirmed.state != ServerState.STOPPED:
                 raise LifecycleFailure(
@@ -266,7 +268,8 @@ class ServerLifecycleService:
             if evidence.handle_token is not None:
                 self._launcher.release_handle(evidence.handle_token)
             self._ownership.set(None)
-            return confirmed
+            # A crash while closing is reported with the stop, which still counts
+            return replace(confirmed, exit_code=exit_code)
         finally:
             # Clear the transition phase even when the stop fails
             self._ownership.set_phase(None)

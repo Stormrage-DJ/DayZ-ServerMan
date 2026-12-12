@@ -87,8 +87,9 @@ class FakeStopper:
     failure: LifecycleFailure | None = None
     calls: int = 0
     on_stop: Callable[[], None] | None = None
+    exit_code: int | None = None
 
-    def request_stop(self, evidence) -> None:
+    def request_stop(self, evidence) -> int | None:
         """Count the stop request, then empty the inventory or raise the failure."""
         del evidence
         self.calls += 1
@@ -97,6 +98,7 @@ class FakeStopper:
         if self.failure is not None:
             raise self.failure
         self.inventory.snapshot = InventorySnapshot(())
+        return self.exit_code
 
 
 @dataclass
@@ -300,6 +302,20 @@ class LifecycleServiceTests(unittest.TestCase):
         self.assertEqual(restarted.state, ServerState.RUNNING_MANAGED)
         self.assertEqual(self.stopper.calls, 2)
         self.assertEqual(len(self.launcher.requests), 3)
+
+    def test_crash_while_closing_still_stops_and_is_reported(self) -> None:
+        """A server that crashes while closing is stopped, and stop and restart carry the code."""
+        self.stopper.exit_code = 0xC0000005
+        self.start()
+        stopped = self.service.stop(4)
+        self.assertEqual(stopped.state, ServerState.STOPPED)
+        self.assertEqual(stopped.to_dict()["exit_code"], 0xC0000005)
+        self.assertEqual(self.service.status().state, ServerState.STOPPED)
+        self.assertNotIn("exit_code", self.service.status().to_dict())
+        self.start()
+        restarted = self.service.restart("livonia-main", 7, 4)
+        self.assertEqual(restarted.state, ServerState.RUNNING_MANAGED)
+        self.assertEqual(restarted.exit_code, 0xC0000005)
 
     def test_restart_never_launches_after_stop_failure(self) -> None:
         """A stop failure must prevent the restart from launching again."""

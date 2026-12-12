@@ -87,6 +87,14 @@ function retentionNotice(result) {
   return parts.join(" ");
 }
 
+// Say that DayZ crashed while it closed (application/shutdown_notice.py shutdown_crash_notice)
+function shutdownCrashNotice(result) {
+  if (!Number.isInteger(result.exit_code)) return "";
+  const code = result.exit_code.toString(16).toUpperCase().padStart(8, "0");
+  return `DayZ crashed while it closed (Windows code 0x${code}). The server is stopped. `
+    + "Check the server crash log, because the last changes to the world can be missing.";
+}
+
 // Describe a finished operation: look, result sentence, message, and both joined as one text.
 // ServerManOperationMessages.result in operation_messages.js is this function.
 function operationResult(operation, seenPhase = null) {
@@ -100,7 +108,7 @@ function operationResult(operation, seenPhase = null) {
     const result = operation.result || {};
     if (result.editor_records_omitted === true || result.backup?.editor_records_omitted === true) message = OPERATION_EDITOR_RECORDS_OMITTED;
     // Older backups that retention deleted are named after it
-    message = [message, retentionNotice(result)].filter(Boolean).join(" ");
+    message = [shutdownCrashNotice(result), message, retentionNotice(result)].filter(Boolean).join(" ");
   } else if (operation?.state === "CANCELLED") {
     ({ sentence, look } = cancelPresentation(operation, phase, labels));
   } else {
