@@ -2,6 +2,32 @@
 
 Each release has one section. The newest release is first. Changes that are not released yet are under **Unreleased**.
 
+## 1.3.1 (2026-12-12)
+
+This release handles a DayZ server that crashes while it closes: the stop counts,
+and the backup that follows it runs.
+
+### Crash on exit
+
+- DayZ can crash while it closes, for example with the Windows code
+  `0xC0000005`. DayZ-ServerMan now reads the exit code of each stop.
+- The server is then stopped, so the stop counts. **Save & Stop**,
+  **Save & Restart**, and **Update & restart** go on with the backup, the start,
+  or the apply.
+- The result shows a notice with the Windows code, in the window and in the
+  command line.
+- A stop whose exit code cannot be read still fails.
+- The result of such a stop has the new field `exit_code`. Other results do not
+  have it. The contract version stays 1.
+
+### Known limitations
+
+- The crash itself is in DayZ or a mod, and this release does not prevent it.
+- The last changes to the world can be missing after such a crash, also from the
+  backup. Check the server crash log.
+- Retention keeps only the newest backups, so keep a copy of a backup that you
+  trust.
+
 ## 1.3.0 (2026-11-25)
 
 This release restarts a server after a crash, and the map editor shows the

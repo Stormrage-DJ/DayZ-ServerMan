@@ -41,6 +41,10 @@ class FakeRestoreService:
         """Return a minimal preview payload for the requested backup."""
         return {"profile_id": profile_id, "backup_id": backup_id}
 
+    def recovery_pending(self):
+        """Report no journal, so a lane that is still draining does not defer the inspection."""
+        return False
+
     def inspect_recovery(self):
         """Report recovery as unblocked so the coordinator can proceed."""
         return {"blocked": False, "diagnostics": []}
